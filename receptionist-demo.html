@@ -1,9 +1,9 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Tingis Plaza | Receptionist demo</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f5efe5;color:#182526;font:16px/1.5 system-ui,sans-serif}header{background:#182526;color:#f0d7a8;padding:22px max(24px,calc((100vw - 1060px)/2));font-family:Georgia,serif;letter-spacing:.13em}main{max-width:1108px;margin:auto;padding:30px 24px}h1,h2{font-family:Georgia,serif;line-height:1.13}h1{font-size:clamp(2rem,5vw,3.8rem);margin:.3em 0}h2{font-size:1.4rem;margin:0 0 .55em}p{margin:.5em 0 1em}.layout{display:grid;grid-template-columns:1.3fr 1fr;gap:18px}.panel{background:#fffaf2;border:1px solid #d6c6ab;border-radius:12px;padding:20px}button{font:inherit;border:1px solid #c8b790;border-radius:7px;background:#fffaf2;color:#182526;padding:.55em .75em;cursor:pointer}button[aria-pressed=true],button.primary{background:#213638;color:white;border-color:#213638}button:focus-visible{outline:2px solid #9a6b30;outline-offset:3px}.buttons{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}.bubble{background:#f0e5d1;padding:13px;border-radius:8px}.label{color:#755020;font-size:.86rem;font-weight:700}dt{font-weight:700}dd{margin:0 0 .6em}[hidden]{display:none!important}@media(max-width:720px){.layout{grid-template-columns:1fr}}
-</style>
+.voice-setting{display:grid;gap:4px;max-width:400px}.voice-setting label{font-weight:650}.voice-setting select{font:inherit;min-width:0;background:#fffaf2;color:#182526;border:1px solid #c8b790;border-radius:7px;padding:.5em}</style>
 <header>TINGIS PLAZA</header><main><p class="label">PHONE PILOT DEMO</p><h1>Try the virtual receptionist</h1><p>Choose an example call to hear the reply and see what the assistant would receive. This rehearsal uses sample data. It does not place calls or save enquiries.</p><div class="buttons" id="scenarios" aria-label="Call examples"></div>
-<div class="layout"><section class="panel"><h2>Call preview</h2><p class="label">Receptionist greeting</p><p id="greeting">Thank you for calling Tingis Plaza. I’m the virtual receptionist. How can I help today?</p><p class="label">Caller</p><p id="caller"></p><p class="label">Receptionist reply</p><p class="bubble" id="reply" aria-live="polite"></p><div class="buttons"><button class="primary" id="listen">Listen to reply</button><button id="stop">Stop audio</button></div><p id="audio-note" role="status"></p><div class="buttons" id="choices"></div></section>
+<div class="layout"><section class="panel"><h2>Call preview</h2><p class="label">Receptionist greeting</p><p id="greeting">Thank you for calling Tingis Plaza. I’m the virtual receptionist. How can I help today?</p><p class="label">Caller</p><p id="caller"></p><p class="label">Receptionist reply</p><p class="bubble" id="reply" aria-live="polite"></p><div class="voice-setting"><label for="voice">Receptionist voice</label><select id="voice"><option value="">Browser default</option></select></div><div class="buttons"><button class="primary" id="listen">Listen to reply</button><button id="stop">Stop audio</button></div><p id="audio-note" role="status"></p><div class="buttons" id="choices"></div></section>
 <section class="panel"><h2>Enquiry record</h2><dl aria-live="polite"><dt>What the caller wants</dt><dd id="intent"></dd><dt>Why it goes there</dt><dd id="why"></dd><dt>Assigned to</dt><dd id="route"></dd><dt>What gets captured</dt><dd id="capture"></dd><dt>Priority-list status</dt><dd id="status"></dd></dl></section></div></main>
 <script>
 const data=[
@@ -30,6 +30,18 @@ function choices(){
   out.append(button("Caller clarifies: offering a website service",()=>choose(3)));
  }
 }
-el("listen").addEventListener("click",()=>{if(!("speechSynthesis" in window)){el("audio-note").textContent="Audio is unavailable in this browser. The reply is shown above.";return}stop();const u=new SpeechSynthesisUtterance(el("reply").textContent);u.lang="en-GB";u.onerror=e=>{if(!["canceled","interrupted"].includes(e.error))el("audio-note").textContent="Audio is unavailable in this browser. The reply is shown above."};window.speechSynthesis.speak(u)});
+const voicePicker=el("voice");
+const speech=window.speechSynthesis;
+function refreshVoices(){
+ const selected=voicePicker.value;
+ const voices=speech.getVoices();
+ const english=voices.filter(voice=>/^en(?:-|$)/i.test(voice.lang));
+ const available=english.length?english:voices;
+ voicePicker.replaceChildren(new Option("Browser default",""),...available.map(voice=>new Option(voice.name+" ("+voice.lang+")",voice.voiceURI)));
+ if(available.some(voice=>voice.voiceURI===selected))voicePicker.value=selected;
+}
+if(speech){refreshVoices();speech.addEventListener("voiceschanged",refreshVoices);voicePicker.addEventListener("change",stop)}
+else voicePicker.disabled=true;
+el("listen").addEventListener("click",()=>{if(!("speechSynthesis" in window)){el("audio-note").textContent="Audio is unavailable in this browser. The reply is shown above.";return}stop();const u=new SpeechSynthesisUtterance(el("reply").textContent);const selected=speech.getVoices().find(voice=>voice.voiceURI===voicePicker.value);if(selected)u.voice=selected;u.lang=selected?.lang??"en-GB";u.onerror=e=>{if(!["canceled","interrupted"].includes(e.error))el("audio-note").textContent="Audio is unavailable in this browser. The reply is shown above."};window.speechSynthesis.speak(u)});
 el("stop").addEventListener("click",stop);choose(0);
 </script></html>
